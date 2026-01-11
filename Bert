@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FitQuest – Checkliste & Fortschritt</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <meta name="theme-color" content="#0b1220">
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>FitQuest</h1>
+      <p>Checkliste • Fortschritt • Gamification</p>
+    </div>
+    <div class="stats">
+      <div class="pill" id="streakPill">🔥 Streak: 0</div>
+      <div class="pill" id="levelPill">⭐ Level: 1</div>
+      <div class="pill" id="xpPill">XP: 0</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="row space">
+        <h2>Heute</h2>
+        <div class="row">
+          <button class="btn ghost" id="resetTodayBtn">Zurücksetzen</button>
+          <button class="btn" id="completeDayBtn">Tag abschließen</button>
+        </div>
+      </div>
+
+      <p class="muted">Ziel: ≥ 80% Häkchen = erfolgreicher Tag (Streak).</p>
+
+      <div id="checklist"></div>
+
+      <div class="row space summary">
+        <div>
+          <div class="big" id="scoreText">0%</div>
+          <div class="muted">Erfüllung heute</div>
+        </div>
+        <div class="progressWrap">
+          <div class="progressBar"><div id="progressFill"></div></div>
+          <div class="muted" id="progressHint">Mach weiter – jedes Häkchen zählt.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row space">
+        <h2>Woche eintragen</h2>
+        <button class="btn ghost" id="addWeekBtn">Speichern</button>
+      </div>
+
+      <div class="grid">
+        <label>Gewicht (kg)
+          <input inputmode="decimal" id="wWeight" placeholder="z. B. 148.5">
+        </label>
+        <label>Bauchumfang (cm)
+          <input inputmode="decimal" id="wWaist" placeholder="z. B. 126">
+        </label>
+        <label>Kraftwert (z. B. Goblet Squats Wdh)
+          <input inputmode="numeric" id="wStrength" placeholder="z. B. 5x15">
+        </label>
+      </div>
+
+      <div class="row space">
+        <div>
+          <div class="muted">Trend (Gewicht)</div>
+          <canvas id="chart" width="320" height="110" aria-label="Gewichtstrend"></canvas>
+        </div>
+        <div class="badges">
+          <div class="muted">Abzeichen</div>
+          <div id="badges"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row space">
+        <h2>Einstellungen</h2>
+        <div class="row">
+          <button class="btn ghost" id="exportBtn">JSON exportieren</button>
+          <button class="btn hazard" id="wipeBtn">Alles löschen</button>
+        </div>
+      </div>
+
+      <details>
+        <summary>Checkliste bearbeiten</summary>
+        <p class="muted">Eine Zeile pro Punkt.</p>
+        <textarea id="checklistEditor" rows="10"></textarea>
+        <div class="row">
+          <button class="btn" id="saveChecklistBtn">Speichern</button>
+        </div>
+      </details>
+    </section>
+
+    <footer>
+      <p class="muted">Offline-App (PWA). Daten bleiben lokal auf Ihrem Gerät.</p>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' im Navigator) navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>
+:Wurzel{
+  --bg:#0b1220; --card:#121b2f; --text:#eaf0ff; --muted:#a8b3d6;
+  --accent:#6ee7ff; --good:#48ff9c; --warn:#ffd166; --bad:#ff5c77;
+  --line:rgba(255,255,255,.08);
+}
+*{box-sizing:border-box;font-family: -apple-system,system-ui,Segoe UI,Roboto,Helvetica,Arial;}
+body{margin:0;background:linear-gradient(180deg,#070b14, var(--bg));color:var(--text);}
+header{padding:18px 18px 8px;max-width:980px;margin:0 auto;}
+.title h1{margin:0;font-size:28px;letter-spacing:.2px}
+.title p{margin:6px 0 0;color:var(--muted)}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pill{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:8px 10px;border-radius:999px;font-size:13px}
+main{max-width:980px;margin:0 auto;padding:10px 18px 40px}
+.card{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+h2{margin:0 0 10px;font-size:18px}
+.row{display:flex;gap:10px;align-items:center}
+.space{justify-content:space-between}
+.btn{background:var(--accent);border:none;color:#041019;padding:9px 12px;border-radius:10px;font-weight:700}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid rgba(255,92,119,.35)}
+.muted{color:var(--muted);font-size:13px}
+.summary{margin-top:12px}
+.big{font-size:34px;font-weight:800}
+.progressWrap{flex:1}
+.progressBar{height:10px;background:rgba(255,255,255,.08);border-radius:999px;overflow:hidden}
+#progressFill{height:100%;width:0%;background:linear-gradient(90deg,var(--warn),var(--good))}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+input,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px}
+textarea{width:100%}
+#checklist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
+.item strong{font-size:14px}
+.toggle{appearance:none;width:44px;height:26px;border-radius:999px;background:rgba(255,255,255,.12);position:relative;outline:none;cursor:pointer;border:1px solid var(--line)}
+.toggle:checked{background:rgba(72,255,156,.25);border-color:rgba(72,255,156,.35)}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.toggle:checked::after{left:21px}
+.badges{min-width:220px}
+#badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.badge{font-size:12px;padding:6px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+footer{padding-top:10px}
+@media (max-width:860px){
+  .grid{grid-template-columns:1fr}
+  .row.space{flex-direction:column;align-items:flex-start}
+}
+{
+  "Name": "FitQuest",
+  "Kurzname": "FitQuest",
+  "start_url": "./index.html",
+  "Display": "Standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "Symbole": []
+}
+const CACHE = "fitquest-v1";
+const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+});
+
+self.addEventListener("fetch", (e) => {
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request))
+  );
+});
+const KEY = "fitquest_v1";
+
+const defaultChecklist = [
+  „Protein-Ziel erreicht (180–200 g)“,
+  "2 Mahlzeiten eingehalten",
+  „Training ODER aktive Bewegung“,
+  „Shake + Creatin (nach Training)“,
+  „Elektrolyt (Salz/Magnesium)“,
+  "Kein Alkohol / Zucker",
+  "Schlaf ≥ 7 Stunden",
+  "Abends runtergefahren"
+];
+
+const todayISO = () => new Date().toISOString().slice(0,10);
+
+function load(){
+  const raw = localStorage.getItem(KEY);
+  if(raw) return JSON.parse(raw);
+  zurückkehren {
+    Checkliste: Standard-Checkliste,
+    Tage: {}, // { "YYYY-MM-DD": {checks:[bool], closed:false, score:0} }
+    Wochen: [], // [{Datum, Gewicht, Taille, Kraft}]
+    XP: 0,
+    Stufe: 1,
+    Serie: 0,
+    Abzeichen: {}
+  };
+}
+function save(state){ localStorage.setItem(KEY, JSON.stringify(state)); }
+
+Funktion calcLevel(xp){
+  // einfache Kurve
+  const level = Math.floor(Math.sqrt(xp / 50)) + 1;
+  const nextAt = (level*level)*50;
+  return { level, nextAt };
+}
+
+function getDay(state, d=todayISO()){
+  if(!state.days[d]){
+    state.days[d] = { checks: state.checklist.map(()=>false), closed:false, score:0 };
+  }
+  return state.days[d];
+}
+
+function scoreDay(state, d=todayISO()){
+  const day = getDay(state, d);
+  const total = day.checks.length;
+  const done = day.checks.filter(Boolean).length;
+  day.score = total ? Math.round((done/total)*100) : 0;
+  return day.score;
+}
+
+function awardBadges(state){
+  const b = state.badges;
+
+  if(state.streak >= 7) b["7_streak"] = true;
+  if(state.streak >= 14) b["14_streak"] = true;
+  if(state.streak >= 30) b["30_streak"] = true;
+
+  // Protein Pro: Proteinprodukt insgesamt geprüft (insgesamt 10 Tage)
+  const proteinIdx = state.checklist.findIndex(t => t.toLowerCase().includes("protein"));
+  if(proteinIdx >= 0){
+    let cnt = 0;
+    for(const d of Object.values(state.days)){
+      if(d.closed && d.checks[proteinIdx]) cnt++;
+    }
+    if(cnt >= 10) b["protein_pro"] = true;
+  }
+
+  // Held des Beintrainings: Wenn eine Zeile auf der Checkliste "Training" enthält, können wir unsere Beine nicht einschätzen.
+  // aber wir vergeben ein Abzeichen für 12 geschlossene Trainingstage mit aktiviertem Training.
+  const trainIdx = state.checklist.findIndex(t => t.toLowerCase().includes("training"));
+  if(trainIdx >= 0){
+    let tcnt = 0;
+    for(const d of Object.values(state.days)){
+      if(d.closed && d.checks[trainIdx]) tcnt++;
+    }
+    if(tcnt >= 12) b["training_hero"] = true;
+  }
+}
+
+function renderBadges(state){
+  const el = document.getElementById("badges");
+  el.innerHTML = "";
+  const map = {
+    "7_streak":"🔥 7-Tage-Serie",
+    "14_streak" 💪 14-Tage-Serie
+    "30_streak": 🏆 30-Tage-Serie
+    "protein_pro":"🥩 Protein-Pro",
+    "training_hero":"🏋️ Trainingsheld"
+  };
+  Object.keys(state.badges).forEach(k=>{
+    if(state.badges[k]){
+      const div = document.createElement("div");
+      div.className = "badge";
+      div.textContent = map[k] || k;
+      el.appendChild(div);
+    }
+  });
+  if(!el.children.length){
+    const div = document.createElement("div");
+    div.className = "badge";
+    div.textContent = "Noch keine – du sammelst sie gerade.";
+    el.appendChild(div);
+  }
+}
+
+function renderChecklist(state){
+  const day = getDay(state);
+  const wrap = document.getElementById("checklist");
+  wrap.innerHTML = "";
+
+  state.checklist.forEach((text, i)=>{
+    const row = document.createElement("div");
+    row.className = "item";
+    const left = document.createElement("div");
+    left.innerHTML = `<strong>${text}</strong>`;
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.className = "toggle";
+    toggle.checked = !!day.checks[i];
+    toggle.disabled = day.closed;
+
+    toggle.addEventListener("change", ()=>{
+      day.checks[i] = toggle.checked;
+
+      // XP: 10 pro Prüfung, -10 wenn nicht geprüft
+      state.xp += toggle.checked ? 10 : -10;
+      if(state.xp < 0) state.xp = 0;
+
+      updateStats(state);
+      scoreDay(state);
+      updateProgress(state);
+      save(state);
+    });
+
+    row.appendChild(left);
+    row.appendChild(toggle);
+    wrap.appendChild(row);
+  });
+
+  // Editor
+  document.getElementById("checklistEditor").value = state.checklist.join("\n");
+}
+
+function updateProgress(state){
+  const s = scoreDay(state);
+  document.getElementById("scoreText").textContent = `${s}%`;
+  document.getElementById("progressFill").style.width = `${s}%`;
+
+  const hint = document.getElementById("progressHint");
+  if(s >= 80) hint.textContent = "✅ Erfolgreicher Tag – Streak bereit!";
+  else if(s >= 50) hint.textContent = "Gut! Noch ein paar Häkchen bis 80%.";
+  else hint.textContent = "Starte klein – ein Häkchen nach dem anderen.";
+}
+
+function updateStats(state){
+  const { level, nextAt } = calcLevel(state.xp);
+  state.level = level;
+
+  document.getElementById("streakPill").textContent = `🔥 Streak: ${state.streak}`;
+  document.getElementById("levelPill").textContent = `⭐ Level: ${state.level}`;
+  document.getElementById("xpPill").textContent = `XP: ${state.xp} / ${nextAt}`;
+}
+
+function closeDay(state){
+  const d = todayISO();
+  const day = getDay(state, d);
+  const s = scoreDay(state, d);
+
+  if(day.closed) return;
+
+  Tag.geschlossen = wahr;
+
+  // Streak-Logik: Wenn >= 80, inkrementieren, ansonsten zurücksetzen
+  if(s >= 80){
+    // Überprüfen Sie die Daten von gestern, um doppelte Zählungen von Lücken zu vermeiden:
+    const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
+    const y = state.days[yesterday];
+    if(state.streak === 0) state.streak = 1;
+    sonst falls (y && y.closed && y.score >= 80) state.streak += 1;
+    sonst state.streak = 1;
+
+    // Bonus-EP für einen erfolgreichen Tag
+    state.xp += 50;
+  } anders {
+    state.streak = 0;
+  }
+
+  awardBadges(state);
+  updateStats(state);
+  updateProgress(state);
+  renderBadges(state);
+  save(state);
+  renderChecklist(state);
+}
+
+function resetToday(state){
+  const d = todayISO();
+  state.days[d] = { checks: state.checklist.map(()=>false), closed:false, score:0 };
+  save(state);
+  renderChecklist(state);
+  updateProgress(state);
+}
+
+function addWeek(state){
+  const w = document.getElementById("wWeight").value.trim();
+  const wa = document.getElementById("wWaist").value.trim();
+  const st = document.getElementById("wStrength").value.trim();
+
+  if(!w && !wa && !st) return;
+
+  state.weeks.push({
+    Datum: heuteISO(),
+    Gewicht: w ? Zahl(w.replace(",", ".")) : null,
+    Taille: wa ? Number(wa.replace(",", ".")) : null,
+    Stärke: st || null
+  });
+  save(state);
+  drawChart(state);
+  document.getElementById("wWeight").value = "";
+  document.getElementById("wWaist").value = "";
+  document.getElementById("wStrength").value = "";
+}
+
+function drawChart(state){
+  const c = document.getElementById("chart");
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+
+  const pts = state.weeks.map(x=>x.weight).filter(x=>typeof x === "number");
+  if(pts.length < 2){
+    ctx.fillStyle = "rgba(255,255,255,.6)";
+    ctx.font = "12px system-ui";
+    ctx.fillText("Noch zu wenig Daten – trage 2+ Wochen ein.", 10, 55);
+    zurückkehren;
+  }
+
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const pad = 14;
+  const W = c.width - pad*2;
+  const H = c.height - pad*2;
+
+  const xStep = W/(pts.length-1 || 1);
+  const normY = (v)=> pad + (max - v) * (H / (max-min || 1));
+
+  // Achsenbasislinie
+  ctx.strokeStyle = "rgba(255,255,255,.12)";
+  ctx.beginPath();
+  ctx.moveTo(pad, pad);
+  ctx.lineTo(pad, c.height-pad);
+  ctx.lineTo(c.width-pad, c.height-pad);
+  ctx.stroke();
+
+  // Linie
+  ctx.strokeStyle = "rgba(110,231,255,.9)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach((v,i)=>{
+    const x = pad + i*xStep;
+    const y = normY(v);
+    if(i===0) ctx.moveTo(x,y);
+    sonst ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Punkte
+  ctx.fillStyle = "rgba(72,255,156,.9)";
+  pts.forEach((v,i)=>{
+    const x = pad + i*xStep;
+    const y = normY(v);
+    ctx.beginPath();
+    ctx.arc(x,y,3,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  // letztes Label
+  const last = pts[pts.length-1];
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  ctx.font = "12px system-ui";
+  ctx.fillText(`${last.toFixed(1)} kg`, pad + (pts.length-1)*xStep - 45, normY(last)-10);
+}
+
+function exportJSON(state){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `fitquest_export_${todayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function wipeAll(){
+  if(!confirm("Wirklich alles löschen?")) return;
+  localStorage.removeItem(KEY);
+  location.reload();
+}
+
+function saveChecklist(state){
+  const raw = document.getElementById("checklistEditor").value;
+  const lines = raw.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(lines.length < 3) return warning("Bitte mindestens 3 Punkte.");
+  state.checklist = lines;
+
+  // Die heutigen Prüfungen wurden auf die neue Länge zurückgesetzt
+  const day = getDay(state);
+  day.checks = state.checklist.map((_,i)=> !!day.checks[i]);
+  save(state);
+  renderChecklist(state);
+  updateProgress(state);
+}
+
+(function init(){
+  const state = load();
+  getDay(state);
+  scoreDay(state);
+  awardBadges(state);
+
+  document.getElementById("completeDayBtn").addEventListener("click", ()=>closeDay(state));
+  document.getElementById("resetTodayBtn").addEventListener("click", ()=>resetToday(state));
+  document.getElementById("addWeekBtn").addEventListener("click", ()=>addWeek(state));
+  document.getElementById("exportBtn").addEventListener("click", ()=>exportJSON(state));
+  document.getElementById("wipeBtn").addEventListener("click", ()=>wipeAll());
+  document.getElementById("saveChecklistBtn").addEventListener("click", ()=>saveChecklist(state));
+
+  updateStats(state);
+  renderChecklist(state);
+  updateProgress(state);
+  renderBadges(state);
+  drawChart(state);
+})();
